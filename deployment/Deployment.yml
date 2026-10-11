@@ -25,3 +25,10 @@ spec:
         ports:
         - containerPort: 80
           
+
+#Automatically restart for containers
+docker run -d \
+  --name myapp \
+  --restart unless-stopped \
+  -p 80:80 \
+  nginx

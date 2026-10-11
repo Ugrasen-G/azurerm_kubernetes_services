@@ -1,0 +1,4 @@
+replicas: 5
+name: myapp
+image: nginx:latest
+port: 80
