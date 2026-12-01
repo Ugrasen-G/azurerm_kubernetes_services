@@ -1,36 +1,135 @@
-# This is a basic workflow to help you get started with Actions
+name: Terraform AKS Infra Deployment pipeline
 
-name: CI
-
-# Controls when the workflow will run
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+    branches:
+      - main
+      - "feature/**"
 
-  # Allows you to run this workflow manually from the Actions tab
-  workflow_dispatch:
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: write
+  
 jobs:
-  # This workflow contains a single job called "build"
-  build:
-    # The type of runner that the job will run on
+  lint-and-scan:
+    name: 'Lint and Security Scan'
     runs-on: ubuntu-latest
-
-    # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v4
 
-      # Runs a single command using the runners shell
-      - name: Run a one-line script
-        run: echo Hello, world!
+      # 1. checkout code
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      # Runs a set of commands using the runners shell
-      - name: Run a multi-line script
+      # 2. setup terraform
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      # 3. setup TFLint 
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: latest
+
+      # 4. Run TFLint
+      - name: Run TFLint
         run: |
-          echo Add other actions to build,
-          echo test, and deploy your project.
+         tflint --init
+         tflint -f compact
+
+      # 5. Run tfsec
+      - name: Run tfsec
+        uses: aquasecurity/tfsec-action@v1.0.0
+        # with:
+          # working_directory: ${{ env.TF_WORKING_DIR }}
+ 
+      # 6. Run checkov    
+      - name: Run Checkov
+        uses: bridgecrewio/checkov-action@master
+        with:
+          directory: .
+          framework: terraform
+          soft_fail: true
+
+  terraform:
+    name: Terraform
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./environment/dev
+
+    steps:
+
+      # 1. Checkout code
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      # 2. Azure Login
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+           client-id: ${{ secrets.AZURE_CLIENT_ID }}
+           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          
+      # 3. Setup Terraform
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      # 4. Terraform Init
+      - name: Terraform Init
+        run: terraform init
+        
+
+      # 6. Terraform Validate
+      - name: Terraform Validate
+        run: terraform validate
+
+      # 7. Terraform Plan
+      - name: Terraform Plan
+        run: terraform plan -input=false -out=tfplan
+        env:
+          TF_LOG: INFO  
+          # TF_VAR_vm_password: ${{ secrets.TF_VAR_VM_PASSWORD }}
+
+       # 7. Terraform Plan JSON   
+      - name: Generate Terraform Plan JSON
+        working-directory: ./environment/dev
+        run: |
+          terraform init
+          terraform plan -out=tfplan -input=false
+          terraform show -json tfplan > plan.json
+        
+
+      # 8. Terraform Plan estimation cost
+      - name: Estimate Cost with C3X (No API Key Needed)
+        uses: c3xdev/c3x@v0
+        with:
+          path: ./environment/dev/plan.json
+
+
+      # 8. Terraform apply
+      - name: Terraform Apply
+        if: github.ref == 'refs/heads/main'
+        run: terraform apply -input=false -auto-approve tfplan
+        env:
+          TF_LOG: INFO  
+          # TF_VAR_vm_password: ${{ secrets.TF_VAR_VM_PASSWORD }}
+      
+      #   # 9. Terraform Destroy Plan
+      - name: Terraform Destroy Plan
+        if: github.ref == 'refs/heads/main'
+        run: terraform plan -destroy -input=false -out=tfplan-destroy
+        env:
+          TF_LOG: INFO
+          # TF_VAR_vm_password: ${{ secrets.TF_VAR_VM_PASSWORD }}
+ 
+      #   # 10. Terraform Destroy
+      # - name: Terraform Destroy
+      #   if: github.ref == 'refs/heads/main'
+      #   run: terraform apply -input=false -auto-approve tfplan-destroy
+      #   env:
+      #     TF_LOG: INFO 
+          # TF_VAR_vm_password: ${{ secrets.TF_VAR_VM_PASSWORD }} 
+     

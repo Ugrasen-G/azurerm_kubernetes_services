@@ -15,7 +15,7 @@
 # Now if u want to delete pod using label(all deleted where same label)
 # kubectl delete pod -l app=dev
 
-# kubectl label node node01 app=nginx
+#  kubectl label node node01 app=nginx
 #  kubectl get node --show-labels|grep app
 #  kubectl describe pod nginx-deployment-9945886cf-hszj6
 #  kubectl get node --show-labels|grep dev
@@ -26,10 +26,10 @@
 #  kubectl get node
 #  kubectl edit node node01
 #  kubectl get pod -o wide
-# kubectl delete  pod nginx-deployment-6594dc65c6-7mmmk
+#  kubectl delete  pod nginx-deployment-6594dc65c6-7mmmk
 #  kubectl edit node node01
 #  kubectl label node controlplane isWorker=yes  
-# kubectl label node node01 isWorker=yes 
+#  kubectl label node node01 isWorker=yes 
 
 # controller deployment cmd
 # vi sts.yml
@@ -86,6 +86,4 @@
 # kubectl get deploy
 # kubectl delete deploy nginx-deployment
 # kubectl cordon node01
-# kubectl apply -f ds.yaml 
-# kubectl get pod -o wide
 # history
