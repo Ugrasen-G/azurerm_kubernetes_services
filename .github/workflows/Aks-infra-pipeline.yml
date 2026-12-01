@@ -53,7 +53,8 @@ jobs:
           soft_fail: true
 
   terraform:
-    name: Terraform
+    name: Terraform apply
+    needs: lint-and-scan
     runs-on: ubuntu-latest
     defaults:
       run:
